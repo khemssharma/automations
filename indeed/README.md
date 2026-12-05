@@ -1,14 +1,13 @@
 # Indeed scripts
 
-Collect every job on an Indeed search, then apply with **Indeed Apply**, from the browser using three **bookmarklets**. You don't need an API key, a password, or any third-party app.
+Collect every job on an Indeed search, then apply with **Indeed Apply**, from the browser using two **bookmarklets**. You don't need an API key, a password, or any third-party app.
 
 | Script | Where you run it | What it does |
 | --- | --- | --- |
 | `indeed-collect-jobs.bookmarklet` | An Indeed **search results** page | Saves every job on the page, then walks through all the following pages in a popup and saves those too |
-| `indeed-apply-jobs.bookmarklet` | Any `in.indeed.com` page | Opens each saved job in a worker tab and clicks **Apply with Indeed** |
-| `indeed-auto-fill.bookmarklet` | The **Indeed Apply** page the worker tab lands on | Your original `auto-apply` loop (Continue / Submit), plus reporting back to the script above |
+| `indeed-auto-apply.bookmarklet` | Two places: any `in.indeed.com` page, **and** the Indeed Apply page the worker tab lands on | One script that works out where it is. On `in.indeed.com` it opens each saved job and clicks **Apply with Indeed**. On the Indeed Apply page it clicks Continue / Submit (your original `auto-apply` loop) and reports back |
 
-All three save their progress in `localStorage`, so you can stop and resume any time.
+Both save their progress in `localStorage`, so you can stop and resume any time.
 
 > ☕ Did this save you hours of clicking? [**Sponsor me on GitHub**](https://github.com/sponsors/khemssharma) and I'll keep these scripts working when Indeed changes things.
 
@@ -25,18 +24,18 @@ All three save their progress in `localStorage`, so you can stop and resume any 
                                         │
                                   saved job list
                                         │
- any indeed page ─► [2 apply] ──► worker tab opens job 1 ──► clicks "Apply with Indeed"
+ any indeed page ─► [2 auto-apply] ──► worker tab opens job 1 ──► clicks "Apply with Indeed"
                                         │                          │
                                         │                   Indeed Apply page opens
                                         │                          │
-                                        │             you click [3 auto-fill] in that tab
+                                        │             you click the same [2 auto-apply] in that tab
                                         │                          │
                                         └── "applied" / "needs input" ◄── it clicks through the form
                                         │
                                   next job …
 ```
 
-**Why step 3 needs one click per job.** The job page is on `in.indeed.com`, but the Indeed Apply form is on `smartapply.indeed.com`. A browser never lets a script on one site reach into a page on another site. So script 2 can open the job and click **Apply with Indeed**, but it can't type into the form. A bookmarklet only runs when you click it, so you click `indeed-auto-fill` once in each worker tab. It then fills in the form on its own and tells script 2 when it's done.
+**Why you click the bookmarklet in each worker tab.** The job page is on `in.indeed.com`, but the Indeed Apply form is on `smartapply.indeed.com`. A browser never lets a script on one site reach into a page on another site. So script 2 can open the job and click **Apply with Indeed**, but it can't type into the form. A bookmarklet only runs when you click it, so you click `indeed-auto-apply` once more in each worker tab. Because it is one script, it notices it is now on the Indeed Apply page and switches to form-filling mode. It fills in the form on its own and tells the first tab when it's done.
 
 ## 1. Install the bookmarklets
 
@@ -46,7 +45,7 @@ All three save their progress in `localStorage`, so you can stop and resume any 
 
    Chrome sometimes removes `javascript:` from the start when you paste. If it does, type it back in.
 
-4. Repeat for all three files.
+4. Repeat for the second file.
 5. Allow popups for indeed.com when Chrome asks.
 
 ---
@@ -77,15 +76,15 @@ What happens:
 ## 3. Apply
 
 1. Open any page on the same Indeed site you collected from (for example `https://in.indeed.com`). **Keep this tab open** and don't navigate away from it.
-2. Click the **indeed-apply-jobs** bookmarklet. An orange panel appears.
+2. Click the **indeed-auto-apply** bookmarklet. An orange panel appears.
 3. Set **Max applications this run** (the default is 20), then press **START**.
 4. A worker tab opens. For each saved job the script:
    1. opens the job page,
    2. checks for the **Apply with Indeed** button,
    3. skips the job if there isn't one (company-site applications, jobs already applied to, closed jobs),
    4. clicks the button, and the worker tab becomes the Indeed Apply form.
-5. **In the worker tab, click the `indeed-auto-fill` bookmarklet.** The panel in the first tab tells you when it's waiting for that.
-6. `indeed-auto-fill` clicks **Continue** and **Submit your application** like your `auto-apply` script, then reports back. The apply script waits 12–25 seconds and moves to the next job.
+5. **In the worker tab, click the same `indeed-auto-apply` bookmarklet.** The panel in the first tab tells you when it's waiting for that.
+6. In that tab it clicks **Continue** and **Submit your application** like your `auto-apply` script, then reports back. The apply script waits 12–25 seconds and moves to the next job.
 
 > **Tip.** Drag the worker tab out into its own window and put it beside the first one. Browsers slow down the timers of tabs you can't see, which makes the apply script react late. The worker keeps working after you move it.
 
@@ -109,7 +108,7 @@ The panel lists every job under its result, with links.
 - **Stops on its own** if Indeed shows a verification page, if the popup or worker tab is closed, or if 3 jobs fail in a row.
 - **Resumable.** Press **START** again, even hours later. Jobs that already have a result are never opened again.
 - **Never answers employer questions.** If clicking **Continue** 2–3 times doesn't move the form forward, it stops and marks the job **Needs your input**.
-- **Won't run on the wrong page.** `indeed-auto-fill` refuses to run on a job listing or search page, where an "Apply now" button could be something else.
+- **Won't run on the wrong page.** The form-filling mode only starts on the Indeed Apply site (`smartapply.indeed.com`), so an "Apply now" button on a job listing is never clicked by it.
 - **Runs only in your browser.** No data is sent anywhere.
 
 ## Troubleshooting
@@ -120,8 +119,8 @@ The panel lists every job under its result, with links.
 | *"Popup blocked"* | Allow popups for indeed.com, then press START again |
 | *"No job cards on this page"* | You're not on a search results page. Run a search first |
 | *"Indeed is asking for a verification check"* | Solve it in the popup or worker tab, then press START. The scripts don't try to get around it. If it keeps coming back, stop for the day |
-| The panel says *waiting for you to click auto-fill* | Click the `indeed-auto-fill` bookmarklet in the worker tab. After 5 minutes of silence the job is marked Failed and the script moves on |
-| *"The worker tab was detached right after Indeed Apply opened"* | Your browser cut the link between the two tabs when it opened the Indeed Apply page. The apply script can't hear back from `indeed-auto-fill` in that case, so automatic advancing won't work. You can still use `indeed-collect-jobs`, and use `indeed-auto-fill` by hand on each job |
+| The panel says *waiting for you to click the bookmarklet* | Click the `indeed-auto-apply` bookmarklet in the worker tab. After 5 minutes of silence the job is marked Failed and the script moves on |
+| *"The worker tab was detached right after Indeed Apply opened"* | Your browser cut the link between the two tabs when it opened the Indeed Apply page. The apply script can't hear back from `indeed-auto-apply` in that case, so automatic advancing won't work. You can still use `indeed-collect-jobs`, and click `indeed-auto-apply` by hand on each Apply page |
 | *"The saved jobs belong to …"* | You collected on one Indeed site (for example `in.indeed.com`) and ran the apply script on another. Open the site named in the message |
 | Many jobs marked **Needs your input** | Those jobs have employer questions. Answer them from the links in the panel |
 | Lots of *Failed* | Indeed probably changed its layout or is limiting you. Stop, wait a few hours, and try again. See [What the scripts rely on](#what-the-scripts-rely-on) |
@@ -133,7 +132,7 @@ The scripts save their progress in the `localStorage` of the Indeed site you run
 | Bookmarklet | Saved keys |
 | --- | --- |
 | indeed-collect-jobs | `ij_jobs` (saved jobs), `ij_cstate` (next page to collect), `ij_cstats`, `ij_opts` |
-| indeed-apply-jobs | `ij_status` (result of every job), `ij_aopts` |
+| indeed-auto-apply | `ij_status` (result of every job), `ij_aopts` |
 
 Open the Indeed site, press **F12**, open **Console**, and run one of these.
 
@@ -162,8 +161,8 @@ If Indeed changes its pages, these are the places to look.
 | Script | Looks for |
 | --- | --- |
 | collect | job links: `a.jcs-JobTitle[data-jk]` · company: `[data-testid="company-name"]` · location: `[data-testid="text-location"]` · next page: `a[data-testid="pagination-page-next"]` or `a[aria-label="Next Page"]` · "Easily apply" text on the card · sponsored: link id starting `sj_` or a `/pagead/` link |
-| apply | page loaded: `[data-testid="viewjob-main-content"]` · button: `[data-testid="viewjob-indeed-apply"]`, or any link/button reading *Apply with Indeed* · already applied: *Applied* inside `[data-testid="primary-apply-action"]` |
-| auto-fill | the original `auto-apply.bookmarklet` loop: any `span` or `div` whose text is exactly *Continue*, *Submit your application* or *Apply now*, then its closest button or link · stuck check: page address, first heading and field count don't change after a click, or a field has `aria-invalid="true"` · done: confirmation text, a `postapply` or `confirmation` address, or no button left after submitting |
+| auto-apply (job-opening mode) | page loaded: `[data-testid="viewjob-main-content"]` · button: `[data-testid="viewjob-indeed-apply"]`, or any link/button reading *Apply with Indeed* · already applied: *Applied* inside `[data-testid="primary-apply-action"]` |
+| auto-apply (form-filling mode) | the original `auto-apply.bookmarklet` loop: any `span` or `div` whose text is exactly *Continue*, *Submit your application* or *Apply now*, then its closest button or link · stuck check: page address, first heading and field count don't change after a click, or a field has `aria-invalid="true"` · done: confirmation text, a `postapply` or `confirmation` address, or no button left after submitting |
 
 ## Editing the scripts
 
