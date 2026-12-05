@@ -1,11 +1,12 @@
 # Indeed scripts
 
-Collect every job on an Indeed search, then apply with **Indeed Apply**, from the browser using two **bookmarklets**. You don't need an API key, a password, or any third-party app.
+Collect every job on an Indeed search, then apply with **Indeed Apply**, from the browser using two **bookmarklets** (plus an optional userscript so you never click inside the apply tab). You don't need an API key, a password, or any third-party app.
 
 | Script | Where you run it | What it does |
 | --- | --- | --- |
 | `indeed-collect-jobs.bookmarklet` | An Indeed **search results** page | Saves every job on the page, then walks through all the following pages in a popup and saves those too |
 | `indeed-auto-apply.bookmarklet` | Two places: any `in.indeed.com` page, **and** the Indeed Apply page the worker tab lands on | One script that works out where it is. On `in.indeed.com` it opens each saved job and clicks **Apply with Indeed**. On the Indeed Apply page it clicks Continue / Submit (your original `auto-apply` loop) and reports back |
+| `indeed-auto-fill.user.js` | Tampermonkey (optional) | Starts the form-filler **by itself** in the worker tab, so you never click anything there. Needs a one-time install, see [Optional: no clicking at all](#optional-no-clicking-at-all) |
 
 Both save their progress in `localStorage`, so you can stop and resume any time.
 
@@ -35,7 +36,7 @@ Both save their progress in `localStorage`, so you can stop and resume any time.
                                   next job …
 ```
 
-**Why you click the bookmarklet in each worker tab.** The job page is on `in.indeed.com`, but the Indeed Apply form is on `smartapply.indeed.com`. A browser never lets a script on one site reach into a page on another site. So script 2 can open the job and click **Apply with Indeed**, but it can't type into the form. A bookmarklet only runs when you click it, so you click `indeed-auto-apply` once more in each worker tab. Because it is one script, it notices it is now on the Indeed Apply page and switches to form-filling mode. It fills in the form on its own and tells the first tab when it's done.
+**Why you click the bookmarklet in each worker tab.** The job page is on `in.indeed.com`, but the Indeed Apply form is on `smartapply.indeed.com`. A browser never lets a script on one site reach into a page on another site. So script 2 can open the job and click **Apply with Indeed**, but it can't type into the form. A bookmarklet only runs when you click it, so you click `indeed-auto-apply` once more in each worker tab. Because it is one script, it notices it is now on the Indeed Apply page and switches to form-filling mode. It fills in the form on its own and tells the first tab when it's done. To skip even that click, install the [userscript](#optional-no-clicking-at-all): then the first tab starts the form-filler for you.
 
 ## 1. Install the bookmarklets
 
@@ -47,6 +48,22 @@ Both save their progress in `localStorage`, so you can stop and resume any time.
 
 4. Repeat for the second file.
 5. Allow popups for indeed.com when Chrome asks.
+
+---
+
+## Optional: no clicking at all
+
+Without this, you click `indeed-auto-apply` once in every worker tab. With it, you click nothing after pressing **START**.
+
+A bookmarklet can only run when you click it, and a browser won't let a script on `in.indeed.com` run code inside `smartapply.indeed.com`. A userscript manager (Tampermonkey) can run a script on `smartapply.indeed.com` by itself, so it covers that last click.
+
+1. Install the **Tampermonkey** extension.
+2. Tampermonkey icon → **Create a new script**, delete the template, paste the whole of `indeed-auto-fill.user.js`, and press **Ctrl+S**.
+3. If your Chrome version asks, open the extension's details page and turn on **Allow user scripts**.
+
+That's it. While the first tab waits, it sends a short "start" message to the worker tab every 2 seconds. The userscript starts the form-filler as soon as it hears it, and the panel changes to *Auto-fill running*.
+
+The userscript does nothing on its own. It only starts when it gets that message **from the tab that opened it**, and only from an Indeed site. Applying to a job by hand in a normal tab is never touched.
 
 ---
 
@@ -83,7 +100,7 @@ What happens:
    2. checks for the **Apply with Indeed** button,
    3. skips the job if there isn't one (company-site applications, jobs already applied to, closed jobs),
    4. clicks the button, and the worker tab becomes the Indeed Apply form.
-5. **In the worker tab, click the same `indeed-auto-apply` bookmarklet.** The panel in the first tab tells you when it's waiting for that.
+5. **Without the userscript:** in the worker tab, click the same `indeed-auto-apply` bookmarklet. The panel in the first tab tells you when it's waiting for that. **With the userscript:** nothing to do, it starts by itself.
 6. In that tab it clicks **Continue** and **Submit your application** like your `auto-apply` script, then reports back. The apply script waits 12–25 seconds and moves to the next job.
 
 > **Tip.** Drag the worker tab out into its own window and put it beside the first one. Browsers slow down the timers of tabs you can't see, which makes the apply script react late. The worker keeps working after you move it.
@@ -109,6 +126,7 @@ The panel lists every job under its result, with links.
 - **Resumable.** Press **START** again, even hours later. Jobs that already have a result are never opened again.
 - **Never answers employer questions.** If clicking **Continue** 2–3 times doesn't move the form forward, it stops and marks the job **Needs your input**.
 - **Won't run on the wrong page.** The form-filling mode only starts on the Indeed Apply site (`smartapply.indeed.com`), so an "Apply now" button on a job listing is never clicked by it.
+- **The userscript can't start itself.** It only starts when the apply script asks, from the tab that opened it.
 - **Runs only in your browser.** No data is sent anywhere.
 
 ## Troubleshooting
@@ -120,6 +138,7 @@ The panel lists every job under its result, with links.
 | *"No job cards on this page"* | You're not on a search results page. Run a search first |
 | *"Indeed is asking for a verification check"* | Solve it in the popup or worker tab, then press START. The scripts don't try to get around it. If it keeps coming back, stop for the day |
 | The panel says *waiting for you to click the bookmarklet* | Click the `indeed-auto-apply` bookmarklet in the worker tab. After 5 minutes of silence the job is marked Failed and the script moves on |
+| The userscript is installed but the panel keeps saying *Waiting for auto-fill to start* | Check that Tampermonkey and the script are both switched on, that the script header matches `https://smartapply.indeed.com/*`, and that **Allow user scripts** is on if Chrome asks. Reload the worker tab. Until it works, click the `indeed-auto-apply` bookmarklet in the worker tab as usual |
 | *"The worker tab was detached right after Indeed Apply opened"* | Your browser cut the link between the two tabs when it opened the Indeed Apply page. The apply script can't hear back from `indeed-auto-apply` in that case, so automatic advancing won't work. You can still use `indeed-collect-jobs`, and click `indeed-auto-apply` by hand on each Apply page |
 | *"The saved jobs belong to …"* | You collected on one Indeed site (for example `in.indeed.com`) and ran the apply script on another. Open the site named in the message |
 | Many jobs marked **Needs your input** | Those jobs have employer questions. Answer them from the links in the panel |
@@ -166,7 +185,7 @@ If Indeed changes its pages, these are the places to look.
 
 ## Editing the scripts
 
-The `.bookmarklet` files are minified. The readable versions are in `src/`. To rebuild after an edit:
+The `.bookmarklet` files are minified. The readable versions are in `src/`, and `build.mjs` also writes `indeed-auto-fill.user.js` from `src/fill.js`. To rebuild after an edit:
 
 ```bash
 npm i terser
