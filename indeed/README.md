@@ -6,7 +6,7 @@ Collect every job on an Indeed search, then apply with **Indeed Apply**, from th
 | --- | --- | --- |
 | `indeed-collect-jobs.bookmarklet` | An Indeed **search results** page | Saves every job on the page, then walks through all the following pages in a popup and saves those too |
 | `indeed-apply-jobs.bookmarklet` | Any `in.indeed.com` page | Opens each saved job in a worker tab and clicks **Apply with Indeed** |
-| `indeed-auto-fill.bookmarklet` | The **Indeed Apply** page the worker tab lands on | Clicks Continue / Submit through the form, then reports back to the script above |
+| `indeed-auto-fill.bookmarklet` | The **Indeed Apply** page the worker tab lands on | Your original `auto-apply` loop (Continue / Submit), plus reporting back to the script above |
 
 All three save their progress in `localStorage`, so you can stop and resume any time.
 
@@ -163,7 +163,7 @@ If Indeed changes its pages, these are the places to look.
 | --- | --- |
 | collect | job links: `a.jcs-JobTitle[data-jk]` · company: `[data-testid="company-name"]` · location: `[data-testid="text-location"]` · next page: `a[data-testid="pagination-page-next"]` or `a[aria-label="Next Page"]` · "Easily apply" text on the card · sponsored: link id starting `sj_` or a `/pagead/` link |
 | apply | page loaded: `[data-testid="viewjob-main-content"]` · button: `[data-testid="viewjob-indeed-apply"]`, or any link/button reading *Apply with Indeed* · already applied: *Applied* inside `[data-testid="primary-apply-action"]` |
-| auto-fill | buttons whose text is exactly *Continue*, *Submit your application* or *Apply now* (the same labels as `auto-apply.bookmarklet`) · stuck check: page address, first heading and field count don't change after a click, or a field has `aria-invalid="true"` · done: confirmation text, a `postapply` or `confirmation` address, or no button left after submitting |
+| auto-fill | the original `auto-apply.bookmarklet` loop: any `span` or `div` whose text is exactly *Continue*, *Submit your application* or *Apply now*, then its closest button or link · stuck check: page address, first heading and field count don't change after a click, or a field has `aria-invalid="true"` · done: confirmation text, a `postapply` or `confirmation` address, or no button left after submitting |
 
 ## Editing the scripts
 

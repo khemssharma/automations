@@ -6,11 +6,9 @@
   if (window.__ijFill && window.__ijFill.on) return;
   window.__ijFill = { on: true };
 
-  const LABELS = ['Continue', 'Submit your application', 'Apply now'];
+  // ---- reporting layer (new): panel, messages to the apply script, done / stuck detection ----
   const DONE = /application (has been )?submitted|your application (has been |was )?(sent|submitted)|thanks for applying|application sent/i;
-  const r = (a, b) => a + Math.random() * (b - a);
-  let on = true, steps = 0, same = 0, submitted = false, idleSince = 0, sigAtClick = null;
-
+  let steps = 0, same = 0, submitted = false, idleSince = 0, sigAtClick = null;
   const norm = e => (e.innerText || e.textContent || '').trim();
   const sig = () => location.pathname + '|' + norm(document.querySelector('h1,h2') || document.body).slice(0, 80) + '|' + document.querySelectorAll('input,select,textarea').length;
   const invalid = () => !!document.querySelector('[aria-invalid="true"]');
@@ -28,6 +26,10 @@
   document.body.appendChild(p);
   const say = (m, bg) => { msg.textContent = m; if (bg) p.style.background = bg };
 
+  const t = ['Continue', 'Submit your application', 'Apply now'];   // original auto-apply labels
+  const r = (a, b) => a + Math.random() * (b - a);
+  let on = true;
+
   const finish = (status, extra) => {
     if (!on) return;
     on = false; window.__ijFill.on = false;
@@ -41,45 +43,48 @@
       stopped: ['Stopped.', 'khaki']
     }[status] || ['Stopped.', 'khaki'];
     say(T[0], T[1]);
+    console.log('Stopped');
   };
   stopB.onclick = () => finish('stopped');
-  window.__stopBot = () => finish('stopped');
+  window.__stopBot = () => finish('stopped');                      // original stop switch
 
-  const find = () => {
-    const b = [...document.querySelectorAll('button,a,[role="button"]')].find(e => LABELS.includes(norm(e)) && !e.disabled && e.getAttribute('aria-disabled') !== 'true');
-    if (b) return { el: b, label: norm(b) };
-    const e = [...document.querySelectorAll('span,div')].find(e => LABELS.includes(e.textContent.trim()));
-    return e ? { el: e.closest('button,[role="button"],a') || e, label: e.textContent.trim() } : null;
-  };
-
-  const tick = () => {
-    if (!on) return;
-    const text = document.body.innerText || '';
-    if (/postapply|post-apply|confirmation/i.test(location.pathname) || (submitted && DONE.test(text))) return finish('applied');
-    const f = find();
-    if (!f) {
+  // true = the loop must not click this round
+  const check = found => {
+    if (/postapply|post-apply|confirmation/i.test(location.pathname) || (submitted && DONE.test(document.body.innerText || ''))) { finish('applied'); return true }
+    if (!found) {
       idleSince = idleSince || Date.now();
-      if (Date.now() - idleSince > 25000) return finish(submitted ? 'applied' : 'idle', { assumed: submitted });
-      return void setTimeout(tick, r(1000, 2000));
+      if (Date.now() - idleSince > 25000) { finish(submitted ? 'applied' : 'idle', { assumed: submitted }); return true }
+      return false;
     }
     idleSince = 0;
     if (sigAtClick !== null) { if (sig() === sigAtClick) same++; else same = 0 }
-    if (same >= (invalid() ? 2 : 3)) return finish('needs-input');
-    if (steps >= 20) return finish('error', { why: 'too many steps' });
+    if (same >= (invalid() ? 2 : 3)) { finish('needs-input'); return true }
+    if (steps >= 20) { finish('error', { why: 'too many steps' }); return true }
+    return false;
+  };
+
+  // ---- original auto-apply loop (unchanged apart from the three marked hooks) ----
+  const loop = () => {
+    if (!on) return;
+    const e = [...document.querySelectorAll('span,div')].find(e => t.includes(e.textContent.trim()));
+    if (check(!!e)) return;                                         // hook 1: done / stuck / idle
+    if (!e) return void setTimeout(loop, r(1000, 3000));
     setTimeout(() => {
       if (!on) return;
-      const g = find() || f;
-      sigAtClick = sig();
-      g.el.click();
-      steps++;
-      if (g.label === 'Submit your application') submitted = true;
-      say('Clicked: ' + g.label + ' (step ' + steps + ')', 'lightgreen');
-      post('progress', { label: g.label });
-      setTimeout(tick, Math.random() < 0.1 ? r(10000, 25000) : r(3000, 8000));
+      sigAtClick = sig();                                           // hook 2: remember the page before clicking
+      const b = e.closest('button,[role="button"],a') || e;
+      b.click();
+      console.log('Clicked:', e.textContent.trim());
+      steps++;                                                      // hook 3: report the click
+      if (e.textContent.trim() === 'Submit your application') submitted = true;
+      say('Clicked: ' + e.textContent.trim() + ' (step ' + steps + ')', 'lightgreen');
+      post('progress', { label: e.textContent.trim() });
+      const pause = Math.random() < 0.1 ? r(10000, 25000) : r(3000, 8000);
+      setTimeout(loop, pause);
     }, r(800, 2500));
   };
 
   say('Auto-fill running...');
   post('started');
-  tick();
+  loop();
 })();
